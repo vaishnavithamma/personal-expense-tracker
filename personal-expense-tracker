@@ -1,0 +1,288 @@
+# -----------------------------------------------------
+# PERSONAL EXPENSE TRACKER (HUMAN-FRIENDLY VERSION)
+# -----------------------------------------------------
+# Features:
+# Add Expenses | View Summary | Edit | Delete |
+# Filter | Monthly Chart | Top Categories | Visuals
+# -----------------------------------------------------
+
+import json
+import datetime
+import matplotlib.pyplot as plt
+from collections import defaultdict
+
+FILE = "expenses.json"
+
+# -----------------------------------------------------
+# Load & Save Data
+# -----------------------------------------------------
+def load_expenses():
+    try:
+        with open(FILE, "r") as f:
+            return json.load(f)
+    except:
+        return []   # No file yet
+
+
+def save_expenses(expenses):
+    with open(FILE, "w") as f:
+        json.dump(expenses, f, indent=4)
+
+
+# -----------------------------------------------------
+# Add Expense
+# -----------------------------------------------------
+def add_expense(expenses):
+    print("\n➕ ADD NEW EXPENSE")
+    try:
+        amount = float(input("Amount (₹): "))
+        category = input("Category (Food/Travel/Shopping/etc): ").capitalize()
+
+        date_input = input("Date (YYYY-MM-DD) or press Enter for today: ").strip()
+        date = date_input if date_input else str(datetime.date.today())
+
+        new_expense = {
+            "amount": amount,
+            "category": category,
+            "date": date
+        }
+
+        expenses.append(new_expense)
+        save_expenses(expenses)
+        print("✅ Expense added successfully!\n")
+
+    except ValueError:
+        print("❌ Invalid amount. Please enter a number.\n")
+
+
+# -----------------------------------------------------
+# View All Expenses
+# -----------------------------------------------------
+def view_expenses(expenses):
+    print("\n🗂️ ALL EXPENSES")
+    if not expenses:
+        print("No expenses yet!\n")
+        return
+
+    for i, exp in enumerate(sorted(expenses, key=lambda x: x["date"]), 1):
+        print(f"{i}. {exp['date']} | {exp['category']} | ₹{exp['amount']:.2f}")
+    print()
+
+
+# -----------------------------------------------------
+# Summary + Visuals
+# -----------------------------------------------------
+def view_summary(expenses):
+    print("\n📊 EXPENSE SUMMARY")
+    if not expenses:
+        print("No expenses recorded.\n")
+        return
+
+    total = sum(e["amount"] for e in expenses)
+    print(f"Total spent: ₹{total:.2f}")
+
+    category_totals = defaultdict(float)
+    for e in expenses:
+        category_totals[e["category"]] += e["amount"]
+
+    print("\nCategory-wise:")
+    for cat, amt in category_totals.items():
+        print(f" - {cat}: ₹{amt:.2f}")
+
+    # Ask for chart
+    if input("\nShow visual bar chart? (y/n): ").lower() == "y":
+        plt.bar(category_totals.keys(), category_totals.values(), color="skyblue")
+        plt.title("Spending by Category")
+        plt.xlabel("Category")
+        plt.ylabel("Amount (₹)")
+        plt.show()
+    print()
+
+
+# -----------------------------------------------------
+# Edit Expense
+# -----------------------------------------------------
+def edit_expense(expenses):
+    print("\n✏️ EDIT EXPENSE")
+    if not expenses:
+        print("No expenses to edit.\n")
+        return
+
+    view_expenses(expenses)
+
+    try:
+        idx = int(input("Which expense number to edit? ")) - 1
+        if not (0 <= idx < len(expenses)):
+            print("❌ Invalid index.\n")
+            return
+
+        exp = expenses[idx]
+        print(f"Current: {exp}")
+
+        new_amount = input("New Amount (Enter to keep): ")
+        new_cat = input("New Category (Enter to keep): ")
+        new_date = input("New Date (Enter to keep): ")
+
+        if new_amount: exp["amount"] = float(new_amount)
+        if new_cat: exp["category"] = new_cat.capitalize()
+        if new_date: exp["date"] = new_date
+
+        save_expenses(expenses)
+        print("✅ Expense updated!\n")
+
+    except:
+        print("❌ Invalid input.\n")
+
+
+# -----------------------------------------------------
+# Delete Expense
+# -----------------------------------------------------
+def delete_expense(expenses):
+    print("\n🗑️ DELETE EXPENSE")
+    if not expenses:
+        print("Nothing to delete.\n")
+        return
+
+    view_expenses(expenses)
+
+    try:
+        idx = int(input("Which expense number to delete? ")) - 1
+        if not (0 <= idx < len(expenses)):
+            print("❌ Invalid index.\n")
+            return
+
+        removed = expenses.pop(idx)
+        save_expenses(expenses)
+        print(f"Deleted {removed['category']} - ₹{removed['amount']:.2f}\n")
+
+    except:
+        print("❌ Invalid input.\n")
+
+
+# -----------------------------------------------------
+# BONUS 1 — Monthly Spending Chart
+# -----------------------------------------------------
+def monthly_chart(expenses):
+    print("\n📅 MONTHLY SPENDING CHART")
+    if not expenses:
+        print("No records.\n")
+        return
+
+    months = defaultdict(float)
+    for e in expenses:
+        month = e["date"][:7]          # YYYY-MM
+        months[month] += e["amount"]
+
+    print("\nMonth-wise totals:")
+    for m, amt in months.items():
+        print(f"{m}: ₹{amt:.2f}")
+
+    plt.bar(months.keys(), months.values(), color="lightgreen")
+    plt.title("Monthly Spending Trend")
+    plt.xlabel("Month")
+    plt.ylabel("Amount (₹)")
+    plt.show()
+    print()
+
+
+# -----------------------------------------------------
+# BONUS 2 — Filter by Category or Date
+# -----------------------------------------------------
+def filter_expenses(expenses):
+    print("\n🔍 FILTER EXPENSES")
+    if not expenses:
+        print("No expenses available.\n")
+        return
+
+    print("1. Filter by Category")
+    print("2. Filter by Date")
+    choice = input("Choose option: ")
+
+    if choice == "1":
+        cat = input("Enter category: ").capitalize()
+        results = [e for e in expenses if e["category"] == cat]
+
+    elif choice == "2":
+        date = input("Enter date (YYYY-MM-DD): ")
+        results = [e for e in expenses if e["date"] == date]
+
+    else:
+        print("Invalid choice.\n")
+        return
+
+    if not results:
+        print("No matching records.\n")
+        return
+
+    print("\nFiltered Results:")
+    for e in results:
+        print(f"{e['date']} | {e['category']} | ₹{e['amount']:.2f}")
+
+    print(f"\nTotal: ₹{sum(e['amount'] for e in results):.2f}\n")
+
+
+# -----------------------------------------------------
+# BONUS 3 — Top 3 Categories
+# -----------------------------------------------------
+def top_categories(expenses):
+    print("\n🏆 TOP 3 SPENDING CATEGORIES")
+    if not expenses:
+        print("Nothing recorded.\n")
+        return
+
+    totals = defaultdict(float)
+    for e in expenses:
+        totals[e["category"]] += e["amount"]
+
+    top3 = sorted(totals.items(), key=lambda x: x[1], reverse=True)[:3]
+
+    for rank, (cat, amt) in enumerate(top3, 1):
+        print(f"{rank}. {cat} — ₹{amt:.2f}")
+
+    plt.bar([x[0] for x in top3], [x[1] for x in top3], color="tomato")
+    plt.title("Top 3 Spending Categories")
+    plt.xlabel("Category")
+    plt.ylabel("Amount (₹)")
+    plt.show()
+    print()
+
+
+# -----------------------------------------------------
+# MAIN MENU
+# -----------------------------------------------------
+def main():
+    expenses = load_expenses()
+
+    while True:
+        print("===================================")
+        print("      💰 PERSONAL EXPENSE TRACKER  ")
+        print("===================================")
+        print("1. Add Expense")
+        print("2. View Summary")
+        print("3. View All Expenses")
+        print("4. Edit Expense")
+        print("5. Delete Expense")
+        print("6. Monthly Spending Chart")
+        print("7. Filter Expenses")
+        print("8. Top 3 Categories")
+        print("9. Exit")
+
+        choice = input("\nChoose an option (1-9): ")
+
+        if choice == "1": add_expense(expenses)
+        elif choice == "2": view_summary(expenses)
+        elif choice == "3": view_expenses(expenses)
+        elif choice == "4": edit_expense(expenses)
+        elif choice == "5": delete_expense(expenses)
+        elif choice == "6": monthly_chart(expenses)
+        elif choice == "7": filter_expenses(expenses)
+        elif choice == "8": top_categories(expenses)
+        elif choice == "9":
+            print("\n👋 Goodbye! Data saved safely.\n")
+            break
+        else:
+            print("❌ Invalid choice, try again.\n")
+
+
+if __name__ == "__main__":
+    main()
